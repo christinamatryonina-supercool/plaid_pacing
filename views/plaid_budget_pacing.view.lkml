@@ -1,10 +1,12 @@
-# Plaid budget pacing (budget input sheet loaded by the Matillion job Client_BudgetPacing).
+# Plaid budget pacing.
 #
-# Source: DWH.DBO."Plaid_BudgetPacing". Every column is VARCHAR with mixed-case quoted names, so each one
-# is referenced by its exact quoted name and typed here: dates via TRY_TO_DATE, amounts via
-# TRY_TO_NUMBER, so a bad cell becomes null instead of failing the query.
+# Source: Christy's Matillion job Client_BudgetPacing loads the budget Google Sheet
+# into DWH.DBO."Plaid_BudgetPacing". Every column is TEXT with mixed-case quoted
+# names, so each one is referenced with its exact quoted name and typed here:
+# dates via TRY_TO_DATE, amounts via TRY_TO_NUMBER, so a bad cell becomes null
+# instead of failing the query.
 #
-# Standalone: used only by the plaid_budget_pacing explore, not joined to anything else.
+# Purely additive: a new view, used only by the plaid_budget_pacing explore.
 
 view: plaid_budget_pacing {
   sql_table_name: DWH.DBO."Plaid_BudgetPacing" ;;
@@ -17,24 +19,15 @@ view: plaid_budget_pacing {
     type: string
     description: "Hash of every column of the row (the sheet has no id column)."
     sql: MD5(
-      COALESCE(${TABLE}."Budget_Name", '') || '|' ||
-      COALESCE(${TABLE}."Period_Type", '') || '|' ||
-      COALESCE(${TABLE}."Start_Date", '') || '|' ||
-      COALESCE(${TABLE}."End_Date", '') || '|' ||
-      COALESCE(${TABLE}."Dimension_1", '') || '|' ||
-      COALESCE(${TABLE}."Dimension_2", '') || '|' ||
-      COALESCE(${TABLE}."Dimension_3", '') || '|' ||
-      COALESCE(${TABLE}."Dimension_4", '') || '|' ||
-      COALESCE(${TABLE}."Dimension_5", '') || '|' ||
-      COALESCE(${TABLE}."Dimension_6", '') || '|' ||
-      COALESCE(${TABLE}."Dimension_7", '') || '|' ||
-      COALESCE(${TABLE}."Dimension_8", '') || '|' ||
-      COALESCE(${TABLE}."Dimension_9", '') || '|' ||
-      COALESCE(${TABLE}."Dimension_10", '') || '|' ||
-      COALESCE(${TABLE}."Dimension_11", '') || '|' ||
-      COALESCE(${TABLE}."Dimension_12", '') || '|' ||
-      COALESCE(${TABLE}."Budget_Amount", '') || '|' ||
-      COALESCE(${TABLE}."Currency", '') || '|' ||
+      COALESCE(${TABLE}."Budget_Name", '') || '|' || COALESCE(${TABLE}."Period_Type", '') || '|' ||
+      COALESCE(${TABLE}."Start_Date", '') || '|' || COALESCE(${TABLE}."End_Date", '') || '|' ||
+      COALESCE(${TABLE}."Dimension_1", '') || '|' || COALESCE(${TABLE}."Dimension_2", '') || '|' ||
+      COALESCE(${TABLE}."Dimension_3", '') || '|' || COALESCE(${TABLE}."Dimension_4", '') || '|' ||
+      COALESCE(${TABLE}."Dimension_5", '') || '|' || COALESCE(${TABLE}."Dimension_6", '') || '|' ||
+      COALESCE(${TABLE}."Dimension_7", '') || '|' || COALESCE(${TABLE}."Dimension_8", '') || '|' ||
+      COALESCE(${TABLE}."Dimension_9", '') || '|' || COALESCE(${TABLE}."Dimension_10", '') || '|' ||
+      COALESCE(${TABLE}."Dimension_11", '') || '|' || COALESCE(${TABLE}."Dimension_12", '') || '|' ||
+      COALESCE(${TABLE}."Budget_Amount", '') || '|' || COALESCE(${TABLE}."Currency", '') || '|' ||
       COALESCE(${TABLE}."Notes", '')
     ) ;;
   }
@@ -69,7 +62,8 @@ view: plaid_budget_pacing {
     sql: NULLIF(TRIM(${TABLE}."Notes"), '') ;;
   }
 
-  # ---------- Dates (text in the table; unparseable values become null)
+
+  # ---------- Dates (TEXT in the table; unparseable values become null)
 
   dimension: start_date {
     label: "Start Date"
@@ -89,12 +83,12 @@ view: plaid_budget_pacing {
 
   dimension: period_days {
     label: "Period Days"
-    description: "Days in the budget period, both ends included. Null if either date is missing or invalid."
+    description: "Days in the budget period, both ends included (End Date - Start Date + 1). Null if either date is missing or invalid."
     type: number
     sql: DATEDIFF(day, TRY_TO_DATE(TRIM(${TABLE}."Start_Date")), TRY_TO_DATE(TRIM(${TABLE}."End_Date"))) + 1 ;;
   }
 
-  # ---------- Amount (text in the table; thousands separators and $ are ignored)
+  # ---------- Amounts (TEXT in the table; thousands separators and $ are ignored, anything else invalid becomes null)
 
   dimension: budget_amount {
     label: "Budget Amount"
@@ -103,6 +97,7 @@ view: plaid_budget_pacing {
     sql: TRY_TO_NUMBER(REPLACE(REPLACE(TRIM(${TABLE}."Budget_Amount"), ',', ''), '$', ''), 38, 4) ;;
     value_format_name: decimal_2
   }
+
 
   # ---------- Segment dimensions (empty string treated as null)
 
@@ -204,9 +199,11 @@ view: plaid_budget_pacing {
 
   dimension: is_account_level {
     label: "Is Account Level"
-    description: "Yes when all 12 segment dimensions are empty: the row is a budget for the whole account."
+    description: "Yes when all 12 segment dimensions are null or empty: the row is a budget for the whole account."
     type: yesno
-    sql: ${dimension_1} IS NULL AND ${dimension_2} IS NULL AND ${dimension_3} IS NULL AND ${dimension_4} IS NULL AND ${dimension_5} IS NULL AND ${dimension_6} IS NULL AND ${dimension_7} IS NULL AND ${dimension_8} IS NULL AND ${dimension_9} IS NULL AND ${dimension_10} IS NULL AND ${dimension_11} IS NULL AND ${dimension_12} IS NULL ;;
+    sql: ${dimension_1} IS NULL AND ${dimension_2} IS NULL AND ${dimension_3} IS NULL AND ${dimension_4} IS NULL
+      AND ${dimension_5} IS NULL AND ${dimension_6} IS NULL AND ${dimension_7} IS NULL AND ${dimension_8} IS NULL
+      AND ${dimension_9} IS NULL AND ${dimension_10} IS NULL AND ${dimension_11} IS NULL AND ${dimension_12} IS NULL ;;
   }
 
   # ---------- Measures
@@ -224,4 +221,5 @@ view: plaid_budget_pacing {
     sql: ${budget_amount} ;;
     value_format_name: decimal_2
   }
+
 }
