@@ -84,3 +84,20 @@ application: reporting_suite_plaid {
     use_downloads: yes  # Download CSV buttons in the drill pop-ups (blob download from the iframe)
   }
 }
+
+# Campaign Deep Dive as a LookML extension (2026-12-10). Since Looker 26.24, inline Data Apps ignore
+# use_downloads, so the dashboard's Download CSV stopped working; extensions declared here still download.
+# Bundle built from apps/campaign_deep_dive_plaid.js with the Data Apps toolkit's build_extension.py.
+application: campaign_deep_dive_plaid {
+  label: "Campaign Deep Dive – Plaid"
+  file: "apps/campaign_deep_dive_plaid_ext.js"
+  mount_points: {
+    dashboard_tile: yes
+    standalone: yes
+  }
+  entitlements: {
+    core_api_methods: ["run_inline_query", "dashboard", "dashboard_element"]
+    external_api_urls: ["https://www.gstatic.com"]
+    use_downloads: yes
+  }
+}
